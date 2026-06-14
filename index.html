@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MODEL → STL</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0e0e0e;
+    --surface:  #181818;
+    --border:   #2a2a2a;
+    --accent:   #e8ff47;
+    --text:     #f0f0f0;
+    --muted:    #666;
+    --danger:   #ff4f4f;
+    --success:  #4fff91;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, 'Cascadia Code', 'Menlo', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  header .logo {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+
+  header .tagline {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  main {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 3rem 1rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    width: 100%;
+    max-width: 560px;
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .card-header h1 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+  .card-body { padding: 1.5rem; }
+
+  #drop-zone {
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 1.25rem;
+  }
+
+  #drop-zone:hover, #drop-zone.over {
+    border-color: var(--accent);
+    background: rgba(232,255,71,0.04);
+  }
+
+  #drop-zone .icon {
+    font-size: 2rem;
+    line-height: 1;
+    margin-bottom: 0.75rem;
+    color: var(--muted);
+  }
+
+  #drop-zone p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  #drop-zone label {
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  #file-input { display: none; }
+
+  .field { margin-bottom: 1rem; }
+
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  select {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.55rem 0.75rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    appearance: none;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+
+  select:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+
+  #status {
+    font-size: 0.78rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    display: none;
+    border-left: 3px solid var(--muted);
+  }
+
+  #status.ok    { border-color: var(--success); color: var(--success); background: rgba(79,255,145,0.06); }
+  #status.error { border-color: var(--danger);  color: var(--danger);  background: rgba(255,79,79,0.06); }
+  #status.info  { border-color: var(--muted);   color: var(--muted);   background: transparent; }
+
+  #meta {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    display: none;
+    line-height: 1.7;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.6rem 0.75rem;
+  }
+
+  #meta span { color: var(--text); }
+
+  button#convert-btn {
+    width: 100%;
+    padding: 0.75rem;
+    background: var(--accent);
+    color: #0e0e0e;
+    border: none;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+
+  button#convert-btn:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+  }
+
+  button#convert-btn:not(:disabled):hover { opacity: 0.85; }
+  button#convert-btn:not(:disabled):active { transform: scale(0.99); }
+
+  #download-area { display: none; margin-top: 1rem; }
+
+  #download-link {
+    display: block;
+    text-align: center;
+    padding: 0.75rem;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: background 0.15s;
+  }
+
+  #download-link:hover { background: rgba(232,255,71,0.07); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1rem 2rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .formats {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .fmt-tag {
+    font-size: 0.68rem;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  @media (max-width: 480px) {
+    header { padding: 1rem; }
+    .card-body { padding: 1rem; }
+    footer { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">MODEL → STL</span>
+  <span class="tagline">3D file converter · runs in your browser</span>
+</header>
+
+<main>
+  <div class="card">
+    <div class="card-header">
+      <div class="dot"></div>
+      <h1>Convert .model to .stl</h1>
+    </div>
+    <div class="card-body">
+
+      <div id="drop-zone">
+        <div class="icon">⬆</div>
+        <p>Drop your <strong style="color:var(--text)">.model</strong> file here<br>
+        or <label for="file-input">browse to upload</label></p>
+        <input type="file" id="file-input" accept=".model" />
+      </div>
+
+      <div id="status"></div>
+      <div id="meta"></div>
+
+      <div class="field" id="fmt-field" style="display:none;">
+        <label for="stl-format">Output format</label>
+        <select id="stl-format">
+          <option value="binary" selected>Binary STL — smaller, recommended</option>
+          <option value="ascii">ASCII STL — human-readable, larger</option>
+        </select>
+      </div>
+
+      <button id="convert-btn" disabled>Convert</button>
+      <div id="download-area"><a id="download-link" href="#">Download STL</a></div>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>No files leave your device. Conversion runs client-side.</span>
+  <div class="formats">
+    <span class="fmt-tag">OBJ-style .model</span>
+    <span class="fmt-tag">raw triangle data</span>
+  </div>
+</footer>
+
+<script>
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const statusEl   = document.getElementById('status');
+const metaEl     = document.getElementById('meta');
+const fmtField   = document.getElementById('fmt-field');
+const convertBtn = document.getElementById('convert-btn');
+const dlArea     = document.getElementById('download-area');
+const dlLink     = document.getElementById('download-link');
+
+let parsedMesh = null;
+let baseName   = '';
+
+function setStatus(msg, type) {
+  statusEl.textContent = msg;
+  statusEl.className   = type;
+  statusEl.style.display = msg ? 'block' : 'none';
+}
+
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function handleFile(file) {
+  baseName = file.name.replace(/\.model$/i, '');
+  dlArea.style.display = 'none';
+  metaEl.style.display = 'none';
+  fmtField.style.display = 'none';
+  convertBtn.disabled = true;
+  setStatus('Reading…', 'info');
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      parsedMesh = parse(e.target.result);
+      setStatus(`Ready — ${parsedMesh.triangles.length} triangles parsed.`, 'ok');
+      metaEl.innerHTML = `File: <span>${file.name}</span> &nbsp;·&nbsp; Size: <span>${(file.size/1024).toFixed(1)} KB</span> &nbsp;·&nbsp; Vertices: <span>${parsedMesh.vertices.length}</span> &nbsp;·&nbsp; Triangles: <span>${parsedMesh.triangles.length}</span>`;
+      metaEl.style.display = 'block';
+      fmtField.style.display = 'block';
+      convertBtn.disabled = false;
+    } catch (err) {
+      setStatus('Parse error: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function parse(text) {
+  const lines = text.split(/\r?\n/);
+  const vertices = [], triangles = [];
+
+  const hasVF = lines.some(l => /^v\s/.test(l.trim()));
+  if (hasVF) {
+    for (const line of lines) {
+      const t = line.trim();
+      if (/^v\s/.test(t)) {
+        const p = t.split(/\s+/);
+        vertices.push([+p[1], +p[2], +p[3]]);
+      } else if (/^f\s/.test(t)) {
+        const idx = t.split(/\s+/).slice(1).map(s => parseInt(s) - 1);
+        for (let i = 1; i < idx.length - 1; i++)
+          triangles.push([idx[0], idx[i], idx[i+1]]);
+      }
+    }
+    if (triangles.length) return { vertices, triangles };
+  }
+
+  const nums = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || /^[#\/]/.test(t)) continue;
+    for (const p of t.split(/[\s,;]+/)) {
+      const n = parseFloat(p);
+      if (!isNaN(n)) nums.push(n);
+    }
+  }
+  if (nums.length >= 9) {
+    for (let i = 0; i + 8 < nums.length; i += 9) {
+      const b = vertices.length;
+      vertices.push([nums[i],nums[i+1],nums[i+2]]);
+      vertices.push([nums[i+3],nums[i+4],nums[i+5]]);
+      vertices.push([nums[i+6],nums[i+7],nums[i+8]]);
+      triangles.push([b, b+1, b+2]);
+    }
+    if (triangles.length) return { vertices, triangles };
+  }
+
+  throw new Error('Unrecognized format. Supported: OBJ-style (v/f) or raw triangle coordinate data.');
+}
+
+function calcNormal(v0, v1, v2) {
+  const ax=v1[0]-v0[0], ay=v1[1]-v0[1], az=v1[2]-v0[2];
+  const bx=v2[0]-v0[0], by=v2[1]-v0[1], bz=v2[2]-v0[2];
+  const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+  const l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+  return [nx/l, ny/l, nz/l];
+}
+
+function toBinary(mesh) {
+  const { vertices: V, triangles: T } = mesh;
+  const buf  = new ArrayBuffer(80 + 4 + T.length * 50);
+  const view = new DataView(buf);
+  let o = 80;
+  view.setUint32(o, T.length, true); o += 4;
+  for (const [i0,i1,i2] of T) {
+    const n = calcNormal(V[i0], V[i1], V[i2]);
+    for (const c of n)   { view.setFloat32(o, c, true); o += 4; }
+    for (const vi of [V[i0],V[i1],V[i2]])
+      for (const c of vi){ view.setFloat32(o, c, true); o += 4; }
+    view.setUint16(o, 0, true); o += 2;
+  }
+  return buf;
+}
+
+function toAscii(mesh) {
+  const { vertices: V, triangles: T } = mesh;
+  let s = 'solid converted\n';
+  for (const [i0,i1,i2] of T) {
+    const n = calcNormal(V[i0], V[i1], V[i2]);
+    s += `  facet normal ${n.map(x=>x.toExponential(6)).join(' ')}\n    outer loop\n`;
+    for (const vi of [V[i0],V[i1],V[i2]])
+      s += `      vertex ${vi.map(x=>x.toExponential(6)).join(' ')}\n`;
+    s += '    endloop\n  endfacet\n';
+  }
+  return s + 'endsolid converted\n';
+}
+
+convertBtn.addEventListener('click', () => {
+  if (!parsedMesh) return;
+  const fmt = document.getElementById('stl-format').value;
+  let blob, name;
+  if (fmt === 'binary') {
+    blob = new Blob([toBinary(parsedMesh)], { type: 'application/octet-stream' });
+    name = baseName + '.stl';
+  } else {
+    blob = new Blob([toAscii(parsedMesh)], { type: 'text/plain' });
+    name = baseName + '_ascii.stl';
+  }
+  const url = URL.createObjectURL(blob);
+  dlLink.href = url;
+  dlLink.download = name;
+  dlLink.textContent = `Download ${name} (${(blob.size/1024).toFixed(1)} KB)`;
+  dlArea.style.display = 'block';
+  setStatus('Conversion complete.', 'ok');
+});
+</script>
+</body>
+</html>
