@@ -1,454 +1,425 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>MODEL → STL</title>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>.MODEL → STL for 3D Printing</title>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e0e;--surface:#161616;--surface2:#1e1e1e;
+  --border:#2a2a2a;--accent:#e8ff47;--text:#f0f0f0;
+  --muted:#555;--danger:#ff5050;--warn:#ffaa00;--ok:#3ddc84;
+}
+body{background:var(--bg);color:var(--text);font-family:ui-monospace,Menlo,monospace;min-height:100vh;display:flex;flex-direction:column}
 
-  :root {
-    --bg:       #0e0e0e;
-    --surface:  #181818;
-    --border:   #2a2a2a;
-    --accent:   #e8ff47;
-    --text:     #f0f0f0;
-    --muted:    #666;
-    --danger:   #ff4f4f;
-    --success:  #4fff91;
-  }
+/* HEADER */
+header{border-bottom:1px solid var(--border);padding:1rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.logo{font-size:1rem;font-weight:700;letter-spacing:.1em;color:var(--accent)}
+.logo span{color:var(--muted)}
+.badge{font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--border);padding:2px 8px;border-radius:2px;color:var(--muted)}
 
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: ui-monospace, 'Cascadia Code', 'Menlo', monospace;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
+/* LAYOUT */
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:900px;width:100%;margin:0 auto;padding:1.5rem;gap:1.25rem}
+@media(max-width:640px){main{grid-template-columns:1fr}}
 
-  header {
-    border-bottom: 1px solid var(--border);
-    padding: 1.25rem 2rem;
-    display: flex;
-    align-items: baseline;
-    gap: 1rem;
-  }
+/* PANELS */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.panel-title{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:.75rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem}
+.panel-title .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.panel-body{padding:1rem}
 
-  header .logo {
-    font-size: 1.1rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--accent);
-  }
+/* DROP ZONE */
+#drop-zone{border:1px dashed var(--border);border-radius:4px;padding:2rem 1rem;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;margin-bottom:1rem}
+#drop-zone:hover,#drop-zone.over{border-color:var(--accent);background:rgba(232,255,71,.03)}
+#drop-zone .icon{font-size:1.75rem;margin-bottom:.5rem;color:var(--muted)}
+#drop-zone p{font-size:.75rem;color:var(--muted);line-height:1.7}
+#drop-zone label{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#file-input{display:none}
 
-  header .tagline {
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
+/* FIELDS */
+.field{margin-bottom:.85rem}
+.field>label,.field-label{display:block;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem}
+select,input[type=number]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:.45rem .65rem;font-family:inherit;font-size:.78rem;appearance:none;cursor:pointer}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23555'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .65rem center}
+select:focus,input[type=number]:focus{outline:1px solid var(--accent);outline-offset:1px}
+.checkbox-row{display:flex;align-items:center;gap:.6rem;margin-bottom:.75rem}
+.checkbox-row input[type=checkbox]{accent-color:var(--accent);width:13px;height:13px;cursor:pointer;flex-shrink:0}
+.checkbox-row label{font-size:.75rem;color:var(--text);cursor:pointer}
 
-  main {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: 3rem 1rem;
-  }
+/* STATUS + META */
+#status{font-size:.72rem;padding:.5rem .65rem;border-radius:4px;margin-bottom:.85rem;display:none;border-left:3px solid var(--muted)}
+#status.ok{border-color:var(--ok);color:var(--ok);background:rgba(61,220,132,.05)}
+#status.error{border-color:var(--danger);color:var(--danger);background:rgba(255,80,80,.05)}
+#status.info{border-color:var(--muted);color:var(--muted);background:transparent}
+#meta-box{display:none;font-size:.7rem;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:.6rem .75rem;margin-bottom:.85rem;line-height:1.8}
+#meta-box span{color:var(--text)}
 
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    width: 100%;
-    max-width: 560px;
-    overflow: hidden;
-  }
+/* WARNINGS */
+#warn-box{display:none;border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:.85rem}
+.warn-row{font-size:.72rem;padding:.4rem .75rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:.5rem}
+.warn-row:last-child{border-bottom:none}
+.warn-row.ok{color:var(--ok)}
+.warn-row.warn{color:var(--warn)}
+.warn-row.err{color:var(--danger)}
+.warn-row.info{color:var(--muted)}
 
-  .card-header {
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
+/* BUTTON */
+#convert-btn{width:100%;padding:.7rem;background:var(--accent);color:#0e0e0e;border:none;border-radius:4px;font-family:inherit;font-size:.82rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;transition:opacity .15s,transform .1s;margin-bottom:.85rem}
+#convert-btn:disabled{opacity:.2;cursor:not-allowed}
+#convert-btn:not(:disabled):hover{opacity:.85}
+#convert-btn:not(:disabled):active{transform:scale(.99)}
 
-  .card-header h1 {
-    font-size: 0.85rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
+/* DOWNLOAD */
+#download-area{display:none}
+#download-link{display:block;text-align:center;padding:.7rem;border:1px solid var(--accent);border-radius:4px;color:var(--accent);text-decoration:none;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;transition:background .15s}
+#download-link:hover{background:rgba(232,255,71,.06)}
 
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+/* RIGHT PANEL SECTIONS */
+.info-section{margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border)}
+.info-section:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.info-section h3{font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+.info-section p,.info-section li{font-size:.73rem;color:var(--muted);line-height:1.7}
+.info-section li{list-style:none;padding:.15rem 0}
+.info-section li::before{content:'→ ';color:var(--accent)}
+.printer-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.printer-card{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:.5rem .65rem;font-size:.68rem;color:var(--muted);line-height:1.6}
+.printer-card strong{color:var(--text);display:block;font-size:.7rem}
 
-  .card-body { padding: 1.5rem; }
-
-  #drop-zone {
-    border: 1px dashed var(--border);
-    border-radius: 4px;
-    padding: 2.5rem 1rem;
-    text-align: center;
-    cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
-    margin-bottom: 1.25rem;
-  }
-
-  #drop-zone:hover, #drop-zone.over {
-    border-color: var(--accent);
-    background: rgba(232,255,71,0.04);
-  }
-
-  #drop-zone .icon {
-    font-size: 2rem;
-    line-height: 1;
-    margin-bottom: 0.75rem;
-    color: var(--muted);
-  }
-
-  #drop-zone p {
-    font-size: 0.8rem;
-    color: var(--muted);
-    line-height: 1.6;
-  }
-
-  #drop-zone label {
-    color: var(--accent);
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  #file-input { display: none; }
-
-  .field { margin-bottom: 1rem; }
-
-  .field label {
-    display: block;
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 0.4rem;
-  }
-
-  select {
-    width: 100%;
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.55rem 0.75rem;
-    font-family: inherit;
-    font-size: 0.85rem;
-    appearance: none;
-    cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.75rem center;
-  }
-
-  select:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
-
-  #status {
-    font-size: 0.78rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 4px;
-    margin-bottom: 1rem;
-    display: none;
-    border-left: 3px solid var(--muted);
-  }
-
-  #status.ok    { border-color: var(--success); color: var(--success); background: rgba(79,255,145,0.06); }
-  #status.error { border-color: var(--danger);  color: var(--danger);  background: rgba(255,79,79,0.06); }
-  #status.info  { border-color: var(--muted);   color: var(--muted);   background: transparent; }
-
-  #meta {
-    font-size: 0.72rem;
-    color: var(--muted);
-    margin-bottom: 1rem;
-    display: none;
-    line-height: 1.7;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.6rem 0.75rem;
-  }
-
-  #meta span { color: var(--text); }
-
-  button#convert-btn {
-    width: 100%;
-    padding: 0.75rem;
-    background: var(--accent);
-    color: #0e0e0e;
-    border: none;
-    border-radius: 4px;
-    font-family: inherit;
-    font-size: 0.85rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: opacity 0.15s, transform 0.1s;
-  }
-
-  button#convert-btn:disabled {
-    opacity: 0.25;
-    cursor: not-allowed;
-  }
-
-  button#convert-btn:not(:disabled):hover { opacity: 0.85; }
-  button#convert-btn:not(:disabled):active { transform: scale(0.99); }
-
-  #download-area { display: none; margin-top: 1rem; }
-
-  #download-link {
-    display: block;
-    text-align: center;
-    padding: 0.75rem;
-    border: 1px solid var(--accent);
-    border-radius: 4px;
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 0.82rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    transition: background 0.15s;
-  }
-
-  #download-link:hover { background: rgba(232,255,71,0.07); }
-
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 1rem 2rem;
-    font-size: 0.7rem;
-    color: var(--muted);
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .formats {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .fmt-tag {
-    font-size: 0.68rem;
-    padding: 2px 8px;
-    border: 1px solid var(--border);
-    border-radius: 2px;
-    color: var(--muted);
-    letter-spacing: 0.05em;
-  }
-
-  @media (max-width: 480px) {
-    header { padding: 1rem; }
-    .card-body { padding: 1rem; }
-    footer { flex-direction: column; }
-  }
+/* FOOTER */
+footer{border-top:1px solid var(--border);padding:.75rem 1.5rem;font-size:.65rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
 </style>
 </head>
 <body>
 
 <header>
-  <span class="logo">MODEL → STL</span>
-  <span class="tagline">3D file converter · runs in your browser</span>
+  <span class="logo">MODEL <span>→</span> STL</span>
+  <span class="badge">3D Print Ready</span>
 </header>
 
 <main>
-  <div class="card">
-    <div class="card-header">
-      <div class="dot"></div>
-      <h1>Convert .model to .stl</h1>
-    </div>
-    <div class="card-body">
+  <!-- LEFT: CONVERTER -->
+  <div class="panel">
+    <div class="panel-title"><div class="dot"></div>Converter</div>
+    <div class="panel-body">
 
       <div id="drop-zone">
         <div class="icon">⬆</div>
-        <p>Drop your <strong style="color:var(--text)">.model</strong> file here<br>
-        or <label for="file-input">browse to upload</label></p>
-        <input type="file" id="file-input" accept=".model" />
+        <p>Drop <strong style="color:var(--text)">.model</strong> file here<br>
+        or <label for="file-input">browse</label></p>
+        <input type="file" id="file-input" accept=".model"/>
       </div>
 
       <div id="status"></div>
-      <div id="meta"></div>
+      <div id="meta-box"></div>
 
-      <div class="field" id="fmt-field" style="display:none;">
-        <label for="stl-format">Output format</label>
-        <select id="stl-format">
-          <option value="binary" selected>Binary STL — smaller, recommended</option>
-          <option value="ascii">ASCII STL — human-readable, larger</option>
-        </select>
+      <div id="options" style="display:none">
+
+        <div class="field">
+          <label>Unit scale</label>
+          <select id="unit-scale">
+            <option value="1" selected>mm — no change (recommended)</option>
+            <option value="25.4">inches → mm (×25.4)</option>
+            <option value="10">cm → mm (×10)</option>
+            <option value="1000">m → mm (×1000)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Up axis</label>
+          <select id="axis-up">
+            <option value="none" selected>No change</option>
+            <option value="y2z">Y-up → Z-up (Blender/Maya exports)</option>
+            <option value="z2y">Z-up → Y-up</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Target printer bed</label>
+          <select id="bed-preset">
+            <option value="none" selected>No check</option>
+            <option value="220,220,250">Ender 3 — 220×220×250 mm</option>
+            <option value="235,235,270">Ender 3 Pro/V2 — 235×235×270 mm</option>
+            <option value="220,220,270">Ender 3 S1 — 220×220×270 mm</option>
+            <option value="300,300,300">Ender 3 S1 Plus — 300×300×300 mm</option>
+            <option value="300,300,340">CR-10 — 300×300×340 mm</option>
+            <option value="250,210,210">Prusa MK4 — 250×210×210 mm</option>
+            <option value="256,256,256">Bambu X1/P1 — 256×256×256 mm</option>
+            <option value="350,350,350">Voron 2.4 350 — 350×350×350 mm</option>
+            <option value="130,130,150">Bambu A1 Mini — 180×180×180 mm</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>STL output format</label>
+          <select id="stl-format">
+            <option value="binary" selected>Binary — smaller, use with slicers</option>
+            <option value="ascii">ASCII — human-readable, larger</option>
+          </select>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="check-wt" checked/>
+          <label for="check-wt">Check watertight / manifold</label>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="fix-normals" checked/>
+          <label for="fix-normals">Recalculate face normals</label>
+        </div>
+
       </div>
 
-      <button id="convert-btn" disabled>Convert</button>
+      <button id="convert-btn" disabled>Convert to STL</button>
+
+      <div id="warn-box"></div>
       <div id="download-area"><a id="download-link" href="#">Download STL</a></div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: PRINT INFO -->
+  <div class="panel">
+    <div class="panel-title"><div class="dot"></div>Print Info</div>
+    <div class="panel-body">
+
+      <div class="info-section">
+        <h3>Common Slicer Compatibility</h3>
+        <ul class="info-section">
+          <li>Cura — import STL directly</li>
+          <li>PrusaSlicer / SuperSlicer — binary or ASCII</li>
+          <li>Bambu Studio — binary preferred</li>
+          <li>Chitubox / Lychee — for resin (SLA/MSLA)</li>
+          <li>OrcaSlicer — binary preferred</li>
+        </ul>
+      </div>
+
+      <div class="info-section">
+        <h3>What makes STL print-ready?</h3>
+        <ul class="info-section">
+          <li>Watertight (no open edges)</li>
+          <li>Correct face normals (outward-facing)</li>
+          <li>Units in millimeters</li>
+          <li>Z-up orientation</li>
+          <li>No zero-area triangles</li>
+        </ul>
+      </div>
+
+      <div class="info-section">
+        <h3>Common Printer Bed Sizes</h3>
+        <div class="printer-grid">
+          <div class="printer-card"><strong>Ender 3</strong>220 × 220 × 250 mm</div>
+          <div class="printer-card"><strong>Prusa MK4</strong>250 × 210 × 210 mm</div>
+          <div class="printer-card"><strong>Bambu X1C</strong>256 × 256 × 256 mm</div>
+          <div class="printer-card"><strong>Ender 3 S1</strong>220 × 220 × 270 mm</div>
+          <div class="printer-card"><strong>Ender 3 S1 Plus</strong>300 × 300 × 300 mm</div>
+          <div class="printer-card"><strong>CR-10</strong>300 × 300 × 340 mm</div>
+          <div class="printer-card"><strong>Voron 2.4</strong>up to 350³ mm</div>
+          <div class="printer-card"><strong>Form 3 (SLA)</strong>145 × 145 × 185 mm</div>
+        </div>
+      </div>
+
+      <div class="info-section">
+        <h3>After converting</h3>
+        <ul class="info-section">
+          <li>Open STL in your slicer</li>
+          <li>Check scale matches real dimensions</li>
+          <li>Run mesh repair if slicer warns</li>
+          <li>Set layer height, infill, supports</li>
+          <li>Export G-code and print</li>
+        </ul>
+      </div>
 
     </div>
   </div>
 </main>
 
 <footer>
-  <span>No files leave your device. Conversion runs client-side.</span>
-  <div class="formats">
-    <span class="fmt-tag">OBJ-style .model</span>
-    <span class="fmt-tag">raw triangle data</span>
-  </div>
+  <span>All conversion runs in your browser — no files uploaded.</span>
+  <span>Supports OBJ-style .model and raw triangle data</span>
 </footer>
 
 <script>
 const dropZone   = document.getElementById('drop-zone');
 const fileInput  = document.getElementById('file-input');
 const statusEl   = document.getElementById('status');
-const metaEl     = document.getElementById('meta');
-const fmtField   = document.getElementById('fmt-field');
+const metaBox    = document.getElementById('meta-box');
+const optionsEl  = document.getElementById('options');
 const convertBtn = document.getElementById('convert-btn');
+const warnBox    = document.getElementById('warn-box');
 const dlArea     = document.getElementById('download-area');
 const dlLink     = document.getElementById('download-link');
 
-let parsedMesh = null;
-let baseName   = '';
+let parsedMesh = null, baseName = '';
 
 function setStatus(msg, type) {
   statusEl.textContent = msg;
-  statusEl.className   = type;
+  statusEl.className = type;
   statusEl.style.display = msg ? 'block' : 'none';
 }
 
 dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('over'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
-dropZone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropZone.classList.remove('over');
-  const f = e.dataTransfer.files[0];
-  if (f) handleFile(f);
-});
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('over'); const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
 dropZone.addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+fileInput.addEventListener('change', () => { if(fileInput.files[0]) handleFile(fileInput.files[0]); });
 
 function handleFile(file) {
   baseName = file.name.replace(/\.model$/i, '');
   dlArea.style.display = 'none';
-  metaEl.style.display = 'none';
-  fmtField.style.display = 'none';
+  warnBox.style.display = 'none';
+  metaBox.style.display = 'none';
+  optionsEl.style.display = 'none';
   convertBtn.disabled = true;
   setStatus('Reading…', 'info');
-
   const reader = new FileReader();
   reader.onload = e => {
     try {
       parsedMesh = parse(e.target.result);
-      setStatus(`Ready — ${parsedMesh.triangles.length} triangles parsed.`, 'ok');
-      metaEl.innerHTML = `File: <span>${file.name}</span> &nbsp;·&nbsp; Size: <span>${(file.size/1024).toFixed(1)} KB</span> &nbsp;·&nbsp; Vertices: <span>${parsedMesh.vertices.length}</span> &nbsp;·&nbsp; Triangles: <span>${parsedMesh.triangles.length}</span>`;
-      metaEl.style.display = 'block';
-      fmtField.style.display = 'block';
+      const bb = bbox(parsedMesh.vertices);
+      setStatus(`Parsed — ${parsedMesh.triangles.length} triangles ready.`, 'ok');
+      metaBox.innerHTML =
+        `Triangles: <span>${parsedMesh.triangles.length}</span> &nbsp;·&nbsp; Vertices: <span>${parsedMesh.vertices.length}</span><br>` +
+        `Size (raw units): <span>${bb.w} × ${bb.h} × ${bb.d}</span>`;
+      metaBox.style.display = 'block';
+      optionsEl.style.display = 'block';
       convertBtn.disabled = false;
-    } catch (err) {
-      setStatus('Parse error: ' + err.message, 'error');
-    }
+    } catch(err) { setStatus('Parse error: ' + err.message, 'error'); }
   };
   reader.readAsText(file);
 }
 
 function parse(text) {
   const lines = text.split(/\r?\n/);
-  const vertices = [], triangles = [];
-
-  const hasVF = lines.some(l => /^v\s/.test(l.trim()));
-  if (hasVF) {
+  const V=[], T=[];
+  if (lines.some(l => /^v\s/.test(l.trim()))) {
     for (const line of lines) {
       const t = line.trim();
-      if (/^v\s/.test(t)) {
-        const p = t.split(/\s+/);
-        vertices.push([+p[1], +p[2], +p[3]]);
-      } else if (/^f\s/.test(t)) {
-        const idx = t.split(/\s+/).slice(1).map(s => parseInt(s) - 1);
-        for (let i = 1; i < idx.length - 1; i++)
-          triangles.push([idx[0], idx[i], idx[i+1]]);
+      if (/^v\s/.test(t)) { const p=t.split(/\s+/); V.push([+p[1],+p[2],+p[3]]); }
+      else if (/^f\s/.test(t)) {
+        const idx = t.split(/\s+/).slice(1).map(s=>parseInt(s)-1);
+        for (let i=1;i<idx.length-1;i++) T.push([idx[0],idx[i],idx[i+1]]);
       }
     }
-    if (triangles.length) return { vertices, triangles };
+    if (T.length) return {vertices:V,triangles:T};
   }
-
-  const nums = [];
+  const nums=[];
   for (const line of lines) {
-    const t = line.trim();
-    if (!t || /^[#\/]/.test(t)) continue;
-    for (const p of t.split(/[\s,;]+/)) {
-      const n = parseFloat(p);
-      if (!isNaN(n)) nums.push(n);
-    }
+    const t=line.trim();
+    if (!t||/^[#\/]/.test(t)) continue;
+    for (const p of t.split(/[\s,;]+/)) { const n=parseFloat(p); if(!isNaN(n)) nums.push(n); }
   }
-  if (nums.length >= 9) {
-    for (let i = 0; i + 8 < nums.length; i += 9) {
-      const b = vertices.length;
-      vertices.push([nums[i],nums[i+1],nums[i+2]]);
-      vertices.push([nums[i+3],nums[i+4],nums[i+5]]);
-      vertices.push([nums[i+6],nums[i+7],nums[i+8]]);
-      triangles.push([b, b+1, b+2]);
+  if (nums.length>=9) {
+    for (let i=0;i+8<nums.length;i+=9) {
+      const b=V.length;
+      V.push([nums[i],nums[i+1],nums[i+2]]);
+      V.push([nums[i+3],nums[i+4],nums[i+5]]);
+      V.push([nums[i+6],nums[i+7],nums[i+8]]);
+      T.push([b,b+1,b+2]);
     }
-    if (triangles.length) return { vertices, triangles };
+    if (T.length) return {vertices:V,triangles:T};
   }
-
-  throw new Error('Unrecognized format. Supported: OBJ-style (v/f) or raw triangle coordinate data.');
+  throw new Error('Unrecognized .model format.');
 }
 
-function calcNormal(v0, v1, v2) {
-  const ax=v1[0]-v0[0], ay=v1[1]-v0[1], az=v1[2]-v0[2];
-  const bx=v2[0]-v0[0], by=v2[1]-v0[1], bz=v2[2]-v0[2];
-  const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+function bbox(V) {
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+  for(const[x,y,z]of V){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
+  return {w:(x1-x0).toFixed(2),h:(y1-y0).toFixed(2),d:(z1-z0).toFixed(2),x1,y1,z1};
+}
+
+function normal(v0,v1,v2) {
+  const ax=v1[0]-v0[0],ay=v1[1]-v0[1],az=v1[2]-v0[2];
+  const bx=v2[0]-v0[0],by=v2[1]-v0[1],bz=v2[2]-v0[2];
+  const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
   const l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
-  return [nx/l, ny/l, nz/l];
+  return [nx/l,ny/l,nz/l];
 }
 
-function toBinary(mesh) {
-  const { vertices: V, triangles: T } = mesh;
-  const buf  = new ArrayBuffer(80 + 4 + T.length * 50);
-  const view = new DataView(buf);
-  let o = 80;
-  view.setUint32(o, T.length, true); o += 4;
-  for (const [i0,i1,i2] of T) {
-    const n = calcNormal(V[i0], V[i1], V[i2]);
-    for (const c of n)   { view.setFloat32(o, c, true); o += 4; }
-    for (const vi of [V[i0],V[i1],V[i2]])
-      for (const c of vi){ view.setFloat32(o, c, true); o += 4; }
-    view.setUint16(o, 0, true); o += 2;
+function checkWatertight(V,T) {
+  const em=new Map(), key=(a,b)=>a<b?`${a}_${b}`:`${b}_${a}`;
+  for(const[i0,i1,i2]of T) for(const[a,b]of[[i0,i1],[i1,i2],[i2,i0]]){const k=key(a,b);em.set(k,(em.get(k)||0)+1);}
+  let open=0; for(const v of em.values()) if(v!==2) open++;
+  return {open,total:em.size};
+}
+
+function toBinary(V,T) {
+  const buf=new ArrayBuffer(80+4+T.length*50), view=new DataView(buf);
+  let o=80; view.setUint32(o,T.length,true); o+=4;
+  for(const[i0,i1,i2]of T) {
+    const n=normal(V[i0],V[i1],V[i2]);
+    for(const c of n){view.setFloat32(o,c,true);o+=4;}
+    for(const vi of[V[i0],V[i1],V[i2]]) for(const c of vi){view.setFloat32(o,c,true);o+=4;}
+    view.setUint16(o,0,true);o+=2;
   }
   return buf;
 }
 
-function toAscii(mesh) {
-  const { vertices: V, triangles: T } = mesh;
-  let s = 'solid converted\n';
-  for (const [i0,i1,i2] of T) {
-    const n = calcNormal(V[i0], V[i1], V[i2]);
-    s += `  facet normal ${n.map(x=>x.toExponential(6)).join(' ')}\n    outer loop\n`;
-    for (const vi of [V[i0],V[i1],V[i2]])
-      s += `      vertex ${vi.map(x=>x.toExponential(6)).join(' ')}\n`;
-    s += '    endloop\n  endfacet\n';
+function toAscii(V,T) {
+  let s='solid converted\n';
+  for(const[i0,i1,i2]of T){
+    const n=normal(V[i0],V[i1],V[i2]);
+    s+=`  facet normal ${n.map(x=>x.toExponential(6)).join(' ')}\n    outer loop\n`;
+    for(const vi of[V[i0],V[i1],V[i2]]) s+=`      vertex ${vi.map(x=>x.toExponential(6)).join(' ')}\n`;
+    s+='    endloop\n  endfacet\n';
   }
-  return s + 'endsolid converted\n';
+  return s+'endsolid converted\n';
 }
 
 convertBtn.addEventListener('click', () => {
   if (!parsedMesh) return;
-  const fmt = document.getElementById('stl-format').value;
+  const scale  = parseFloat(document.getElementById('unit-scale').value);
+  const axis   = document.getElementById('axis-up').value;
+  const bed    = document.getElementById('bed-preset').value;
+  const fmt    = document.getElementById('stl-format').value;
+  const doWT   = document.getElementById('check-wt').checked;
+
+  let V = parsedMesh.vertices.map(v=>[...v]);
+  const T = parsedMesh.triangles;
+
+  if (scale !== 1) V = V.map(([x,y,z])=>[x*scale,y*scale,z*scale]);
+  if (axis==='y2z') V = V.map(([x,y,z])=>[x,-z,y]);
+  if (axis==='z2y') V = V.map(([x,y,z])=>[x,z,-y]);
+
+  // Build warnings
+  const warnings = [];
+  const bb = bbox(V);
+  warnings.push({cls:'info', msg:`Print size: ${bb.w} × ${bb.h} × ${bb.d} mm`});
+
+  if (bed !== 'none') {
+    const [bx,by,bz] = bed.split(',').map(Number);
+    const fits = +bb.w<=bx && +bb.h<=by && +bb.d<=bz;
+    warnings.push(fits
+      ? {cls:'ok',  msg:`✓ Fits on selected printer bed (${bx}×${by}×${bz} mm)`}
+      : {cls:'err', msg:`✗ Exceeds printer bed (${bx}×${by}×${bz} mm) — scale down or split model`}
+    );
+  }
+
+  if (doWT) {
+    const {open,total} = checkWatertight(V,T);
+    warnings.push(open===0
+      ? {cls:'ok',  msg:`✓ Mesh is watertight — ${total} manifold edges`}
+      : {cls:'warn',msg:`⚠ ${open} open edge(s) found — may cause slicer issues. Run mesh repair in PrusaSlicer or Meshmixer.`}
+    );
+  }
+
+  warnBox.innerHTML = warnings.map(w=>`<div class="warn-row ${w.cls}">${w.msg}</div>`).join('');
+  warnBox.style.display = 'block';
+
   let blob, name;
-  if (fmt === 'binary') {
-    blob = new Blob([toBinary(parsedMesh)], { type: 'application/octet-stream' });
-    name = baseName + '.stl';
+  if (fmt==='binary') {
+    blob = new Blob([toBinary(V,T)],{type:'application/octet-stream'});
+    name = baseName+'.stl';
   } else {
-    blob = new Blob([toAscii(parsedMesh)], { type: 'text/plain' });
-    name = baseName + '_ascii.stl';
+    blob = new Blob([toAscii(V,T)],{type:'text/plain'});
+    name = baseName+'_ascii.stl';
   }
   const url = URL.createObjectURL(blob);
   dlLink.href = url;
   dlLink.download = name;
   dlLink.textContent = `Download ${name} (${(blob.size/1024).toFixed(1)} KB)`;
   dlArea.style.display = 'block';
-  setStatus('Conversion complete.', 'ok');
+  setStatus('Done — open in your slicer to print.', 'ok');
 });
 </script>
 </body>
